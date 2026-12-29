@@ -11,7 +11,7 @@ export function useCanchaView(canchaOverride) {
   const cancha = canchaOverride || activeCancha;
   return useMemo(() => {
     const isSF = cancha === 'SF';
-    const occCancha = isSF ? 'CNN' : cancha;
+    const occCancha = (cancha === 'PM' || cancha === 'CNN') ? cancha : 'CNN';
     const d = ensureMonth(data, month);
     const monthData = d[month][occCancha];
     const dim = daysInMonth(month);

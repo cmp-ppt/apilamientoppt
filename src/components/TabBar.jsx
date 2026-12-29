@@ -4,6 +4,7 @@ const TABS = [
   { key: 'PM', label: 'CANCHA MAGNETITA', sub: '5 feeders' },
   { key: 'CNN', label: 'CANCHA CNN', sub: '6 feeders' },
   { key: 'SF', label: 'SINTER FEED', sub: '6 feeders' },
+  { key: 'EMB', label: 'EMBARQUE', sub: 'modelo estadístico' },
 ];
 
 export default function TabBar() {
