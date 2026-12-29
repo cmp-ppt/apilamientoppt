@@ -1,5 +1,5 @@
 import {
-  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ErrorBar,
+  ResponsiveContainer, ComposedChart, Bar, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ErrorBar,
   PieChart, Pie, Cell, Legend,
 } from 'recharts';
 import { useAcopio } from '../store/AcopioContext';
@@ -20,24 +20,37 @@ const CANCHA_COLOR = { pm: '#1a73e8', cnn: '#ef9b3a' };
 
 const MONTH_LABEL = { '01': 'ENE', '02': 'FEB', '03': 'MAR', '04': 'ABR', '05': 'MAY', '06': 'JUN', '07': 'JUL', '08': 'AGO', '09': 'SEP', '10': 'OCT', '11': 'NOV', '12': 'DIC' };
 
-function profileChartData(profile) {
+function profileChartData(profile, monthPctByFeeder) {
   return profile.map((p) => ({
     feeder: `Feeder ${p.feeder}`,
     avgPct: p.avgPct,
     range: [Math.max(0, p.avgPct - p.sdPct), p.avgPct + p.sdPct],
     color: FEEDER_COLOR[p.feeder - 1] || '#54637a',
     totalTon: p.totalTon,
+    monthPct: monthPctByFeeder ? (monthPctByFeeder[p.feeder] ?? null) : null,
   }));
 }
 
-function ProfileChart({ title, profile, feederCount }) {
-  const data = profileChartData(profile);
+function diamondShape(props) {
+  const { cx, cy, payload } = props;
+  if (payload.monthPct == null || cx == null || cy == null) return null;
+  const s = 4.5;
+  return (
+    <path
+      d={`M ${cx} ${cy - s} L ${cx + s} ${cy} L ${cx} ${cy + s} L ${cx - s} ${cy} Z`}
+      fill="#182a44" stroke="#ffffff" strokeWidth={1}
+    />
+  );
+}
+
+function ProfileChart({ title, profile, feederCount, monthPctByFeeder, monthLabel, hasMonthData }) {
+  const data = profileChartData(profile, hasMonthData ? monthPctByFeeder : null);
   return (
     <div>
       <div className="scada-label" style={{ marginBottom: 8 }}>{title}</div>
       <div style={{ height: 190 }}>
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 6, right: 14, bottom: 0, left: 0 }}>
+          <ComposedChart data={data} margin={{ top: 6, right: 14, bottom: 0, left: 0 }}>
             <CartesianGrid stroke="#e2e7ef" strokeDasharray="2 4" vertical={false} />
             <XAxis dataKey="feeder" tick={{ fill: '#54637a', fontSize: 9.5, fontFamily: 'JetBrains Mono, monospace' }} axisLine={{ stroke: '#e2e7ef' }} tickLine={false} />
             <YAxis
@@ -48,23 +61,35 @@ function ProfileChart({ title, profile, feederCount }) {
               contentStyle={{ background: '#f6f8fb', border: '1px solid #e2e7ef', borderRadius: 4, fontSize: 11, fontFamily: 'JetBrains Mono, monospace' }}
               labelStyle={{ color: '#54637a' }}
               formatter={(v, name, props) => {
-                if (name !== 'avgPct') return null;
                 const d = props.payload;
-                return [`${v}% promedio (±${(d.range[1] - v).toFixed(1)}pp) · ${fmt(Math.round(d.totalTon))} t año`, 'Participación'];
+                if (name === 'avgPct') {
+                  return [`${v}% promedio (±${(d.range[1] - v).toFixed(1)}pp) · ${fmt(Math.round(d.totalTon))} t año`, 'Participación año'];
+                }
+                if (name === 'monthPct' && v != null) {
+                  return [`${v.toFixed(1)}%`, `Participación ${monthLabel}`];
+                }
+                return null;
               }}
             />
             <Bar dataKey="avgPct" radius={[3, 3, 0, 0]}>
               {data.map((d, i) => <Cell key={i} fill={d.color} />)}
               <ErrorBar dataKey="range" width={4} strokeWidth={1.5} stroke="#54637a" />
             </Bar>
-          </BarChart>
+            {hasMonthData && <Scatter dataKey="monthPct" shape={diamondShape} legendType="diamond" />}
+          </ComposedChart>
         </ResponsiveContainer>
       </div>
+      {hasMonthData && (
+        <div style={{ fontSize: 9, color: '#54637a', marginTop: 2, display: 'flex', alignItems: 'center', gap: 5 }}>
+          <svg width="9" height="9"><path d="M4.5 0 L9 4.5 L4.5 9 L0 4.5 Z" fill="#182a44" /></svg>
+          participación real de {monthLabel}
+        </div>
+      )}
     </div>
   );
 }
 
-function MonthlyHeatmap({ title, monthly, cancha, feederCount, baseColor }) {
+function MonthlyHeatmap({ title, monthly, cancha, feederCount, baseColor, activeMonth }) {
   const rows = Array.from({ length: feederCount }, (_, i) => i + 1).map((f) => {
     const cells = monthly.map((m) => {
       const vals = m[cancha];
@@ -74,6 +99,7 @@ function MonthlyHeatmap({ title, monthly, cancha, feederCount, baseColor }) {
     return { feeder: f, cells };
   });
   const max = Math.max(...rows.flatMap((r) => r.cells));
+  const activeIdx = monthly.findIndex((m) => m.month === activeMonth);
   return (
     <div>
       <div className="scada-label" style={{ marginBottom: 8 }}>{title}</div>
@@ -81,7 +107,14 @@ function MonthlyHeatmap({ title, monthly, cancha, feederCount, baseColor }) {
         <thead>
           <tr>
             <th style={{ textAlign: 'left', padding: '3px 6px', color: '#54637a' }}></th>
-            {monthly.map((m) => <th key={m.month} style={{ padding: '3px 4px', color: '#54637a', fontWeight: 600 }}>{MONTH_LABEL[m.month.slice(5)]}</th>)}
+            {monthly.map((m, i) => (
+              <th key={m.month} style={{
+                padding: '3px 4px', color: i === activeIdx ? '#182a44' : '#54637a', fontWeight: i === activeIdx ? 800 : 600,
+                borderBottom: i === activeIdx ? '2px solid #182a44' : 'none',
+              }}>
+                {MONTH_LABEL[m.month.slice(5)]}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
@@ -92,8 +125,15 @@ function MonthlyHeatmap({ title, monthly, cancha, feederCount, baseColor }) {
                 const t = max ? v / max : 0;
                 const bg = lerpColor('#ffffff', baseColor, t);
                 const fg = t > 0.55 ? '#ffffff' : '#182a44';
+                const isActive = i === activeIdx;
                 return (
-                  <td key={i} title={`${v.toFixed(1)}%`} style={{ padding: '4px 2px', textAlign: 'center', background: bg, color: fg, borderRadius: 2 }}>
+                  <td
+                    key={i} title={`${v.toFixed(1)}%`}
+                    style={{
+                      padding: '4px 2px', textAlign: 'center', background: bg, color: fg, borderRadius: 2,
+                      boxShadow: isActive ? 'inset 0 0 0 1.5px #182a44' : 'none',
+                    }}
+                  >
                     {v.toFixed(0)}
                   </td>
                 );
@@ -265,6 +305,12 @@ export default function EmbarquePanel() {
   const monthTotal = monthPm + monthCnn;
   const hasMonthData = monthTotal > 0;
 
+  const pctByFeeder = (vals, total) => Object.fromEntries(
+    Object.entries(vals).map(([f, t]) => [f, total ? (t / total) * 100 : 0])
+  );
+  const monthPmPct = monthEntry ? pctByFeeder(monthEntry.pm, monthPm) : {};
+  const monthCnnPct = monthEntry ? pctByFeeder(monthEntry.cnn, monthCnn) : {};
+
   const kpis = [
     {
       label: `TOTAL EMBARCADO · ${monthLabelOf(month).toUpperCase()}`,
@@ -308,23 +354,30 @@ export default function EmbarquePanel() {
         <div className="scada-label" style={{ color: '#182a44', fontSize: 11, marginBottom: 4 }}>MODELO ESTADÍSTICO DE ORIGEN DE CARGA EMBARCADA — AÑO COMPLETO 2026</div>
         <div style={{ fontSize: 10.5, color: '#54637a', marginBottom: 10, maxWidth: 820 }}>
           Para cada nave, el detalle de baldadas por feeder (×11,2 = toneladas) se reescala proporcionalmente para calzar
-          exacto con el tonelaje oficial embarcado por turno de esa misma nave. Los % de cada feeder abajo son el promedio
-          y rango observado a lo largo de {generatedFrom.validVessels} naves del año 2026 — no cambian con el mes
-          seleccionado arriba, para mantener la base estadística completa.
+          exacto con el tonelaje oficial embarcado por turno de esa misma nave. Las barras y el mapa de calor son el
+          promedio/rango observado a lo largo de {generatedFrom.validVessels} naves del año 2026 — no cambian con el mes
+          seleccionado arriba, para mantener la base estadística completa. El rombo <svg width="8" height="8" style={{ verticalAlign: 'middle' }}><path d="M4 0 L8 4 L4 8 L0 4 Z" fill="#182a44" /></svg> y
+          el recuadro marcan dónde cae {monthLabelOf(month)} dentro de ese rango.
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 18 }}>
-          <ProfileChart title="% ORIGEN POR FEEDER — CANCHA MAGNETITA" profile={pmProfile} feederCount={5} />
-          <ProfileChart title="% ORIGEN POR FEEDER — CANCHA CNN" profile={cnnProfile} feederCount={6} />
+          <ProfileChart
+            title="% ORIGEN POR FEEDER — CANCHA MAGNETITA" profile={pmProfile} feederCount={5}
+            monthPctByFeeder={monthPmPct} monthLabel={monthLabelOf(month)} hasMonthData={hasMonthData}
+          />
+          <ProfileChart
+            title="% ORIGEN POR FEEDER — CANCHA CNN" profile={cnnProfile} feederCount={6}
+            monthPctByFeeder={monthCnnPct} monthLabel={monthLabelOf(month)} hasMonthData={hasMonthData}
+          />
           <SplitDonut grandTotal={grandTotal} />
         </div>
       </div>
 
       <div className="scada-panel" style={{ padding: '12px 14px' }}>
         <div className="scada-label" style={{ color: '#182a44', fontSize: 11, marginBottom: 4 }}>EVOLUCIÓN MENSUAL DE LA COMPOSICIÓN POR FEEDER</div>
-        <div style={{ fontSize: 10, color: '#54637a', marginBottom: 10 }}>% de participación de cada feeder dentro de su cancha, mes a mes — más oscuro = mayor participación ese mes.</div>
+        <div style={{ fontSize: 10, color: '#54637a', marginBottom: 10 }}>% de participación de cada feeder dentro de su cancha, mes a mes — más oscuro = mayor participación ese mes. La columna resaltada es el mes seleccionado arriba.</div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 18 }}>
-          <MonthlyHeatmap title="CANCHA MAGNETITA" monthly={monthly} cancha="pm" feederCount={5} baseColor={CANCHA_COLOR.pm} />
-          <MonthlyHeatmap title="CANCHA CNN" monthly={monthly} cancha="cnn" feederCount={6} baseColor={CANCHA_COLOR.cnn} />
+          <MonthlyHeatmap title="CANCHA MAGNETITA" monthly={monthly} cancha="pm" feederCount={5} baseColor={CANCHA_COLOR.pm} activeMonth={month} />
+          <MonthlyHeatmap title="CANCHA CNN" monthly={monthly} cancha="cnn" feederCount={6} baseColor={CANCHA_COLOR.cnn} activeMonth={month} />
         </div>
       </div>
 
