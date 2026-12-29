@@ -2,10 +2,17 @@ import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ErrorBar,
   PieChart, Pie, Cell, Legend,
 } from 'recharts';
+import { useAcopio } from '../store/AcopioContext';
 import { fmt } from '../utils/format';
 import { lerpColor } from '../utils/color';
+import { MESES } from '../constants';
 import { EMBARQUE_DATA } from '../data/embarqueData';
 import KpiIcon from './KpiIcon';
+
+function monthLabelOf(month) {
+  const [y, m] = month.split('-').map(Number);
+  return `${MESES[m - 1]} ${y}`;
+}
 
 const FEEDER_COLOR = ['#1a73e8', '#1f9d55', '#ef9b3a', '#8a5fd6', '#dc2626', '#2bb3c0'];
 const CANCHA_COLOR = { pm: '#1a73e8', cnn: '#ef9b3a' };
@@ -129,13 +136,36 @@ function SplitDonut({ grandTotal }) {
 }
 
 export default function EmbarquePanel() {
+  const { month } = useAcopio();
   const { pmProfile, cnnProfile, monthly, vessels, grandTotal, generatedFrom } = EMBARQUE_DATA;
   const total = grandTotal.pm + grandTotal.cnn;
 
+  const monthEntry = monthly.find((m) => m.month === month);
+  const vesselsInMonth = vessels.filter((v) => v.dateFrom.slice(0, 7) === month || v.dateTo.slice(0, 7) === month);
+  const monthPm = monthEntry ? Object.values(monthEntry.pm).reduce((a, b) => a + b, 0) : 0;
+  const monthCnn = monthEntry ? Object.values(monthEntry.cnn).reduce((a, b) => a + b, 0) : 0;
+  const monthTotal = monthPm + monthCnn;
+  const hasMonthData = monthTotal > 0;
+
   const kpis = [
-    { label: 'TOTAL EMBARCADO 2026', value: `${fmt(Math.round(total))} t`, sub: `${generatedFrom.validVessels} naves reconciliadas`, color: '#1a73e8', icon: 'ship' },
-    { label: 'ORIGEN MAGNETITA', value: `${(grandTotal.pm / total * 100).toFixed(1)}%`, sub: `${fmt(Math.round(grandTotal.pm))} t`, color: CANCHA_COLOR.pm, icon: 'stockpile' },
-    { label: 'ORIGEN CNN', value: `${(grandTotal.cnn / total * 100).toFixed(1)}%`, sub: `${fmt(Math.round(grandTotal.cnn))} t`, color: CANCHA_COLOR.cnn, icon: 'ore' },
+    {
+      label: `TOTAL EMBARCADO · ${monthLabelOf(month).toUpperCase()}`,
+      value: hasMonthData ? `${fmt(Math.round(monthTotal))} t` : '—',
+      sub: `${vesselsInMonth.length} nave${vesselsInMonth.length === 1 ? '' : 's'} ese mes`,
+      color: '#1a73e8', icon: 'ship',
+    },
+    {
+      label: 'ORIGEN MAGNETITA · MES',
+      value: hasMonthData ? `${(monthPm / monthTotal * 100).toFixed(1)}%` : '—',
+      sub: hasMonthData ? `${fmt(Math.round(monthPm))} t` : 'sin embarques',
+      color: CANCHA_COLOR.pm, icon: 'stockpile',
+    },
+    {
+      label: 'ORIGEN CNN · MES',
+      value: hasMonthData ? `${(monthCnn / monthTotal * 100).toFixed(1)}%` : '—',
+      sub: hasMonthData ? `${fmt(Math.round(monthCnn))} t` : 'sin embarques',
+      color: CANCHA_COLOR.cnn, icon: 'ore',
+    },
   ];
 
   return (
@@ -157,11 +187,12 @@ export default function EmbarquePanel() {
       </div>
 
       <div className="scada-panel" style={{ padding: '12px 14px' }}>
-        <div className="scada-label" style={{ color: '#182a44', fontSize: 11, marginBottom: 4 }}>MODELO ESTADÍSTICO DE ORIGEN DE CARGA EMBARCADA</div>
+        <div className="scada-label" style={{ color: '#182a44', fontSize: 11, marginBottom: 4 }}>MODELO ESTADÍSTICO DE ORIGEN DE CARGA EMBARCADA — AÑO COMPLETO 2026</div>
         <div style={{ fontSize: 10.5, color: '#54637a', marginBottom: 10, maxWidth: 820 }}>
           Para cada nave, el detalle de baldadas por feeder (×11,2 = toneladas) se reescala proporcionalmente para calzar
           exacto con el tonelaje oficial embarcado por turno de esa misma nave. Los % de cada feeder abajo son el promedio
-          y rango observado a lo largo de {generatedFrom.validVessels} naves del año 2026 — no un dato puntual.
+          y rango observado a lo largo de {generatedFrom.validVessels} naves del año 2026 — no cambian con el mes
+          seleccionado arriba, para mantener la base estadística completa.
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 18 }}>
           <ProfileChart title="% ORIGEN POR FEEDER — CANCHA MAGNETITA" profile={pmProfile} feederCount={5} />
@@ -180,7 +211,15 @@ export default function EmbarquePanel() {
       </div>
 
       <div className="scada-panel" style={{ padding: '12px 14px' }}>
-        <div className="scada-label" style={{ color: '#182a44', fontSize: 11, marginBottom: 10 }}>DETALLE POR NAVE — {generatedFrom.validVessels} EMBARQUES RECONCILIADOS</div>
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+          <div className="scada-label" style={{ color: '#182a44', fontSize: 11 }}>
+            DETALLE POR NAVE — {monthLabelOf(month).toUpperCase()} ({vesselsInMonth.length} embarque{vesselsInMonth.length === 1 ? '' : 's'})
+          </div>
+          <div style={{ fontSize: 9.5, color: '#54637a' }}>usa las flechas del mes arriba para cambiar el período</div>
+        </div>
+        {vesselsInMonth.length === 0 ? (
+          <div style={{ fontSize: 11, color: '#54637a', padding: '18px 0', textAlign: 'center' }}>Sin embarques registrados en {monthLabelOf(month)}.</div>
+        ) : (
         <div className="matrix-scroll scada-scroll" style={{ overflowX: 'auto' }}>
           <table className="font-mono-scada" style={{ borderCollapse: 'collapse', width: '100%', fontSize: 10.5 }}>
             <thead>
@@ -189,11 +228,15 @@ export default function EmbarquePanel() {
                 <th style={{ textAlign: 'left', padding: '4px 8px', borderBottom: '1px solid #e2e7ef' }}>Fechas</th>
                 {[1, 2, 3, 4, 5].map((f) => <th key={f} style={{ padding: '4px 6px', borderBottom: '1px solid #e2e7ef' }}>PM-F{f}</th>)}
                 {[1, 2, 3, 4, 5, 6].map((f) => <th key={f} style={{ padding: '4px 6px', borderBottom: '1px solid #e2e7ef' }}>CNN-F{f}</th>)}
+                <th style={{ padding: '4px 8px', borderBottom: '1px solid #e2e7ef' }}>% PM</th>
+                <th style={{ padding: '4px 8px', borderBottom: '1px solid #e2e7ef' }}>% CNN</th>
                 <th style={{ padding: '4px 8px', borderBottom: '1px solid #e2e7ef', color: '#1a73e8' }}>Total</th>
               </tr>
             </thead>
             <tbody>
-              {vessels.map((v) => (
+              {vesselsInMonth.map((v) => {
+                const vTotal = v.pmTotal + v.cnnTotal;
+                return (
                 <tr key={v.embNumber + v.name} style={{ textAlign: 'right' }}>
                   <td style={{ textAlign: 'left', padding: '3px 8px', borderBottom: '1px solid #f0f2f6', fontWeight: 600 }}>
                     {v.name}{v.incompleteTurno && <span title="Informe de turno incompleto para el rango de fechas" style={{ color: '#ef9b3a' }}> *</span>}
@@ -201,13 +244,17 @@ export default function EmbarquePanel() {
                   <td style={{ textAlign: 'left', padding: '3px 8px', borderBottom: '1px solid #f0f2f6', color: '#54637a' }}>{v.dateFrom} → {v.dateTo}</td>
                   {[1, 2, 3, 4, 5].map((f) => <td key={f} style={{ padding: '3px 6px', borderBottom: '1px solid #f0f2f6' }}>{fmt(Math.round(v.pm[f] || 0))}</td>)}
                   {[1, 2, 3, 4, 5, 6].map((f) => <td key={f} style={{ padding: '3px 6px', borderBottom: '1px solid #f0f2f6' }}>{fmt(Math.round(v.cnn[f] || 0))}</td>)}
-                  <td style={{ padding: '3px 8px', borderBottom: '1px solid #f0f2f6', fontWeight: 700, color: '#1a73e8' }}>{fmt(Math.round(v.pmTotal + v.cnnTotal))}</td>
+                  <td style={{ padding: '3px 8px', borderBottom: '1px solid #f0f2f6', color: CANCHA_COLOR.pm, fontWeight: 600 }}>{vTotal ? (v.pmTotal / vTotal * 100).toFixed(1) : '0.0'}%</td>
+                  <td style={{ padding: '3px 8px', borderBottom: '1px solid #f0f2f6', color: CANCHA_COLOR.cnn, fontWeight: 600 }}>{vTotal ? (v.cnnTotal / vTotal * 100).toFixed(1) : '0.0'}%</td>
+                  <td style={{ padding: '3px 8px', borderBottom: '1px solid #f0f2f6', fontWeight: 700, color: '#1a73e8' }}>{fmt(Math.round(vTotal))}</td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
-        {vessels.some((v) => v.incompleteTurno) && (
+        )}
+        {vesselsInMonth.some((v) => v.incompleteTurno) && (
           <div style={{ fontSize: 9.5, color: '#ef9b3a', marginTop: 6 }}>* informe de turno incompleto para alguna fecha del rango (sin embarque registrado ese día o datos aún no disponibles)</div>
         )}
       </div>
