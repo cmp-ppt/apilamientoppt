@@ -6,8 +6,9 @@ import { useAcopio } from '../store/AcopioContext';
 import { fmt } from '../utils/format';
 import { lerpColor } from '../utils/color';
 import { MESES } from '../constants';
-import { EMBARQUE_DATA } from '../data/embarqueData';
+import { EMBARQUE_DATA, SHIFT_DETAIL } from '../data/embarqueData';
 import KpiIcon from './KpiIcon';
+import { useState, useEffect } from 'react';
 
 function monthLabelOf(month) {
   const [y, m] = month.split('-').map(Number);
@@ -135,6 +136,105 @@ function SplitDonut({ grandTotal }) {
   );
 }
 
+const SHIFT_HOURS = 12;
+
+function rateColor(t) {
+  // t in [0,1] relative to the max rate seen in this vessel's table
+  return lerpColor('#f6f8fb', '#1a73e8', t * 0.85);
+}
+
+function ShiftRateTable({ vesselKey, vesselName }) {
+  const shifts = SHIFT_DETAIL[vesselKey];
+  if (!shifts || !shifts.length) {
+    return <div style={{ fontSize: 11, color: '#54637a', padding: '12px 0' }}>Sin detalle de turno disponible para esta nave.</div>;
+  }
+
+  const pmFeeders = [1, 2, 3, 4, 5];
+  const cnnFeeders = [1, 2, 3, 4, 5, 6];
+  const rateRows = shifts.map((s) => ({
+    date: s.date, shift: s.shift,
+    pmRate: Object.fromEntries(pmFeeders.map((f) => [f, (s.pm[f] || 0) / SHIFT_HOURS])),
+    cnnRate: Object.fromEntries(cnnFeeders.map((f) => [f, (s.cnn[f] || 0) / SHIFT_HOURS])),
+    noDetailPm: s.noDetailPm, noDetailCnn: s.noDetailCnn,
+  }));
+
+  const allRates = rateRows.flatMap((r) => [...Object.values(r.pmRate), ...Object.values(r.cnnRate)]);
+  const maxRate = Math.max(...allRates, 1);
+
+  // Promedio por feeder (solo turnos con detalle real, para no promediar con el reparto parejo artificial)
+  const avg = (feeders, key, noDetailKey) => Object.fromEntries(feeders.map((f) => {
+    const vals = rateRows.filter((r) => !r[noDetailKey]).map((r) => r[key][f]).filter((v) => v > 0);
+    return [f, vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0];
+  }));
+  const pmAvg = avg(pmFeeders, 'pmRate', 'noDetailPm');
+  const cnnAvg = avg(cnnFeeders, 'cnnRate', 'noDetailCnn');
+
+  const nonZeroRates = allRates.filter((v) => v > 0.5);
+  const overallAvgRate = nonZeroRates.length ? nonZeroRates.reduce((a, b) => a + b, 0) / nonZeroRates.length : 0;
+  const baldadasPerHour = overallAvgRate / 11.2;
+  const cycleSeconds = baldadasPerHour > 0 ? 3600 / baldadasPerHour : 0;
+
+  const cell = (v, noDetail) => {
+    const t = maxRate ? Math.min(v / maxRate, 1) : 0;
+    return (
+      <td
+        key={Math.random()}
+        title={noDetail ? 'Turno sin detalle por feeder en la planilla de la nave — reparto parejo estimado' : `${v.toFixed(0)} t/h promedio del turno`}
+        style={{
+          padding: '3px 5px', textAlign: 'center',
+          background: noDetail ? '#f6f8fb' : rateColor(t),
+          color: noDetail ? '#9aa7b8' : (t > 0.55 ? '#ffffff' : '#182a44'),
+          fontStyle: noDetail ? 'italic' : 'normal',
+          borderRadius: 2,
+        }}
+      >
+        {v > 0 ? v.toFixed(0) : '—'}
+      </td>
+    );
+  };
+
+  return (
+    <div>
+      <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', marginBottom: 10, fontSize: 10.5, color: '#54637a' }}>
+        <span><strong style={{ color: '#182a44' }}>{vesselName}</strong></span>
+        <span>Ritmo promedio global: <strong style={{ color: '#1a73e8' }}>{fmt(Math.round(overallAvgRate))} t/h</strong></span>
+        <span>≈ <strong style={{ color: '#1a73e8' }}>{baldadasPerHour.toFixed(1)}</strong> baldadas/h</span>
+        <span>≈ <strong style={{ color: '#1a73e8' }}>{cycleSeconds.toFixed(0)}</strong> s/baldada (rendimiento implícito del cargador)</span>
+      </div>
+      <div className="matrix-scroll scada-scroll" style={{ overflowX: 'auto' }}>
+        <table className="font-mono-scada" style={{ borderCollapse: 'collapse', width: '100%', fontSize: 9.5 }}>
+          <thead>
+            <tr style={{ color: '#54637a' }}>
+              <th style={{ textAlign: 'left', padding: '3px 6px', borderBottom: '1px solid #e2e7ef' }}>Fecha</th>
+              <th style={{ textAlign: 'left', padding: '3px 6px', borderBottom: '1px solid #e2e7ef' }}>Turno</th>
+              {pmFeeders.map((f) => <th key={f} style={{ padding: '3px 4px', borderBottom: '1px solid #e2e7ef' }}>PM-F{f}</th>)}
+              {cnnFeeders.map((f) => <th key={f} style={{ padding: '3px 4px', borderBottom: '1px solid #e2e7ef' }}>CNN-F{f}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {rateRows.map((r, i) => (
+              <tr key={i}>
+                <td style={{ padding: '3px 6px', borderBottom: '1px solid #f0f2f6', color: '#54637a' }}>{r.date}</td>
+                <td style={{ padding: '3px 6px', borderBottom: '1px solid #f0f2f6', color: '#54637a' }}>{r.shift}</td>
+                {pmFeeders.map((f) => cell(r.pmRate[f], r.noDetailPm))}
+                {cnnFeeders.map((f) => cell(r.cnnRate[f], r.noDetailCnn))}
+              </tr>
+            ))}
+            <tr>
+              <td colSpan={2} style={{ padding: '4px 6px', fontWeight: 700, color: '#1a73e8' }}>PROMEDIO (t/h)</td>
+              {pmFeeders.map((f) => <td key={f} style={{ padding: '4px 4px', textAlign: 'center', fontWeight: 700, color: '#1a73e8' }}>{pmAvg[f] ? pmAvg[f].toFixed(0) : '—'}</td>)}
+              {cnnFeeders.map((f) => <td key={f} style={{ padding: '4px 4px', textAlign: 'center', fontWeight: 700, color: '#1a73e8' }}>{cnnAvg[f] ? cnnAvg[f].toFixed(0) : '—'}</td>)}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div style={{ fontSize: 9, color: '#54637a', marginTop: 6 }}>
+        t/h = toneladas reconciliadas del turno ÷ 12 horas (no es una medición minuto a minuto, es el ritmo promedio del turno). Celdas en gris cursiva: el turno no tenía detalle por feeder en la planilla de la nave, se estimó repartiendo el tonelaje oficial en partes iguales entre los feeders activos — no se promedia con el resto.
+      </div>
+    </div>
+  );
+}
+
 export default function EmbarquePanel() {
   const { month } = useAcopio();
   const { pmProfile, cnnProfile, monthly, vessels, grandTotal, generatedFrom } = EMBARQUE_DATA;
@@ -142,6 +242,15 @@ export default function EmbarquePanel() {
 
   const monthEntry = monthly.find((m) => m.month === month);
   const vesselsInMonth = vessels.filter((v) => v.dateFrom.slice(0, 7) === month || v.dateTo.slice(0, 7) === month);
+  const vesselKeyOf = (v) => `${v.embNumber}|${v.name}`;
+
+  const [selectedVessel, setSelectedVessel] = useState(vesselsInMonth[0] ? vesselKeyOf(vesselsInMonth[0]) : null);
+  useEffect(() => {
+    if (!vesselsInMonth.some((v) => vesselKeyOf(v) === selectedVessel)) {
+      setSelectedVessel(vesselsInMonth[0] ? vesselKeyOf(vesselsInMonth[0]) : null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [month]);
   const monthPm = monthEntry ? Object.values(monthEntry.pm).reduce((a, b) => a + b, 0) : 0;
   const monthCnn = monthEntry ? Object.values(monthEntry.cnn).reduce((a, b) => a + b, 0) : 0;
   const monthTotal = monthPm + monthCnn;
@@ -256,6 +365,32 @@ export default function EmbarquePanel() {
         )}
         {vesselsInMonth.some((v) => v.incompleteTurno) && (
           <div style={{ fontSize: 9.5, color: '#ef9b3a', marginTop: 6 }}>* informe de turno incompleto para alguna fecha del rango (sin embarque registrado ese día o datos aún no disponibles)</div>
+        )}
+      </div>
+
+      <div className="scada-panel" style={{ padding: '12px 14px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>
+          <div>
+            <div className="scada-label" style={{ color: '#182a44', fontSize: 11 }}>TONELAJE HORARIO POR FEEDER — RITMO DE ALIMENTACIÓN POR TURNO</div>
+            <div style={{ fontSize: 10, color: '#54637a', marginTop: 2 }}>Para extrapolar el rendimiento del cargador. El dato fuente es por turno de 12h, no por hora real.</div>
+          </div>
+          {vesselsInMonth.length > 0 && (
+            <select
+              value={selectedVessel || ''}
+              onChange={(e) => setSelectedVessel(e.target.value)}
+              className="font-mono-scada"
+              style={{ border: '1px solid #e2e7ef', background: '#f6f8fb', color: '#182a44', borderRadius: 4, padding: '6px 10px', fontSize: 11, fontWeight: 600 }}
+            >
+              {vesselsInMonth.map((v) => (
+                <option key={vesselKeyOf(v)} value={vesselKeyOf(v)}>{v.name} ({v.dateFrom} → {v.dateTo})</option>
+              ))}
+            </select>
+          )}
+        </div>
+        {vesselsInMonth.length === 0 ? (
+          <div style={{ fontSize: 11, color: '#54637a', padding: '18px 0', textAlign: 'center' }}>Sin naves en {monthLabelOf(month)} para mostrar ritmo por turno.</div>
+        ) : (
+          <ShiftRateTable vesselKey={selectedVessel} vesselName={vesselsInMonth.find((v) => vesselKeyOf(v) === selectedVessel)?.name} />
         )}
       </div>
     </div>
