@@ -155,6 +155,8 @@ function ShiftRateTable({ vesselKey, vesselName }) {
     date: s.date, shift: s.shift,
     pmRate: Object.fromEntries(pmFeeders.map((f) => [f, (s.pm[f] || 0) / SHIFT_HOURS])),
     cnnRate: Object.fromEntries(cnnFeeders.map((f) => [f, (s.cnn[f] || 0) / SHIFT_HOURS])),
+    pmOficial: s.pm, cnnOficial: s.cnn,
+    pmCrudo: s.pmRaw || {}, cnnCrudo: s.cnnRaw || {},
     noDetailPm: s.noDetailPm, noDetailCnn: s.noDetailCnn,
   }));
 
@@ -174,12 +176,19 @@ function ShiftRateTable({ vesselKey, vesselName }) {
   const baldadasPerHour = overallAvgRate / 11.2;
   const cycleSeconds = baldadasPerHour > 0 ? 3600 / baldadasPerHour : 0;
 
-  const cell = (v, noDetail) => {
+  const cell = (v, noDetail, crudoTon, oficialTon) => {
     const t = maxRate ? Math.min(v / maxRate, 1) : 0;
+    let title;
+    if (noDetail) {
+      title = 'Turno sin detalle por feeder en la planilla de la nave — reparto parejo estimado del tonelaje oficial';
+    } else {
+      const diffPct = crudoTon > 0 ? ((oficialTon - crudoTon) / crudoTon) * 100 : 0;
+      title = `crudo (baldadas × 11.2): ${crudoTon.toFixed(1)} t\noficial (turno reconciliado): ${oficialTon.toFixed(1)} t  (${diffPct >= 0 ? '+' : ''}${diffPct.toFixed(0)}%)\nt/h mostrado: ${v.toFixed(1)}`;
+    }
     return (
       <td
         key={Math.random()}
-        title={noDetail ? 'Turno sin detalle por feeder en la planilla de la nave — reparto parejo estimado' : `${v.toFixed(0)} t/h promedio del turno`}
+        title={title}
         style={{
           padding: '3px 5px', textAlign: 'center',
           background: noDetail ? '#f6f8fb' : rateColor(t),
@@ -216,8 +225,8 @@ function ShiftRateTable({ vesselKey, vesselName }) {
               <tr key={i}>
                 <td style={{ padding: '3px 6px', borderBottom: '1px solid #f0f2f6', color: '#54637a' }}>{r.date}</td>
                 <td style={{ padding: '3px 6px', borderBottom: '1px solid #f0f2f6', color: '#54637a' }}>{r.shift}</td>
-                {pmFeeders.map((f) => cell(r.pmRate[f], r.noDetailPm))}
-                {cnnFeeders.map((f) => cell(r.cnnRate[f], r.noDetailCnn))}
+                {pmFeeders.map((f) => cell(r.pmRate[f], r.noDetailPm, r.pmCrudo[f] || 0, r.pmOficial[f] || 0))}
+                {cnnFeeders.map((f) => cell(r.cnnRate[f], r.noDetailCnn, r.cnnCrudo[f] || 0, r.cnnOficial[f] || 0))}
               </tr>
             ))}
             <tr>
