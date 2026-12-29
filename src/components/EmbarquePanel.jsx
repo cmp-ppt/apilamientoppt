@@ -1,8 +1,9 @@
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ErrorBar,
-  AreaChart, Area, PieChart, Pie, Cell, Legend,
+  PieChart, Pie, Cell, Legend,
 } from 'recharts';
 import { fmt } from '../utils/format';
+import { lerpColor } from '../utils/color';
 import { EMBARQUE_DATA } from '../data/embarqueData';
 import KpiIcon from './KpiIcon';
 
@@ -19,16 +20,6 @@ function profileChartData(profile) {
     color: FEEDER_COLOR[p.feeder - 1] || '#54637a',
     totalTon: p.totalTon,
   }));
-}
-
-function monthlyPctSeries(monthly, cancha, feederCount) {
-  return monthly.map((m) => {
-    const vals = m[cancha];
-    const total = Object.values(vals).reduce((a, b) => a + b, 0) || 1;
-    const row = { month: MONTH_LABEL[m.month.slice(5)] };
-    for (let f = 1; f <= feederCount; f++) row[`f${f}`] = (vals[f] || 0) / total * 100;
-    return row;
-  });
 }
 
 function ProfileChart({ title, profile, feederCount }) {
@@ -65,35 +56,44 @@ function ProfileChart({ title, profile, feederCount }) {
   );
 }
 
-function MonthlyTrendChart({ title, monthly, cancha, feederCount }) {
-  const data = monthlyPctSeries(monthly, cancha, feederCount);
+function MonthlyHeatmap({ title, monthly, cancha, feederCount, baseColor }) {
+  const rows = Array.from({ length: feederCount }, (_, i) => i + 1).map((f) => {
+    const cells = monthly.map((m) => {
+      const vals = m[cancha];
+      const total = Object.values(vals).reduce((a, b) => a + b, 0) || 1;
+      return (vals[f] || 0) / total * 100;
+    });
+    return { feeder: f, cells };
+  });
+  const max = Math.max(...rows.flatMap((r) => r.cells));
   return (
     <div>
       <div className="scada-label" style={{ marginBottom: 8 }}>{title}</div>
-      <div style={{ height: 210 }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={data} margin={{ top: 6, right: 10, bottom: 0, left: 0 }}>
-            <CartesianGrid stroke="#e2e7ef" strokeDasharray="2 4" vertical={false} />
-            <XAxis dataKey="month" tick={{ fill: '#54637a', fontSize: 9, fontFamily: 'JetBrains Mono, monospace' }} axisLine={{ stroke: '#e2e7ef' }} tickLine={false} />
-            <YAxis
-              domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={(v) => `${v}%`}
-              tick={{ fill: '#54637a', fontSize: 9, fontFamily: 'JetBrains Mono, monospace' }} axisLine={{ stroke: '#e2e7ef' }} tickLine={false} width={40}
-            />
-            <Tooltip
-              contentStyle={{ background: '#f6f8fb', border: '1px solid #e2e7ef', borderRadius: 4, fontSize: 11, fontFamily: 'JetBrains Mono, monospace' }}
-              labelStyle={{ color: '#54637a' }}
-              formatter={(v, name) => [`${v.toFixed(1)}%`, `Feeder ${name.slice(1)}`]}
-            />
-            {Array.from({ length: feederCount }, (_, i) => i + 1).map((f) => (
-              <Area
-                key={f} type="monotone" dataKey={`f${f}`} stackId="1"
-                stroke={FEEDER_COLOR[f - 1]} fill={FEEDER_COLOR[f - 1]} fillOpacity={0.75}
-                strokeWidth={1} isAnimationActive={false}
-              />
-            ))}
-          </AreaChart>
-        </ResponsiveContainer>
-      </div>
+      <table className="font-mono-scada" style={{ borderCollapse: 'collapse', width: '100%', fontSize: 9.5 }}>
+        <thead>
+          <tr>
+            <th style={{ textAlign: 'left', padding: '3px 6px', color: '#54637a' }}></th>
+            {monthly.map((m) => <th key={m.month} style={{ padding: '3px 4px', color: '#54637a', fontWeight: 600 }}>{MONTH_LABEL[m.month.slice(5)]}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.feeder}>
+              <td style={{ padding: '3px 6px', color: '#1a73e8', fontWeight: 700 }}>F{r.feeder}</td>
+              {r.cells.map((v, i) => {
+                const t = max ? v / max : 0;
+                const bg = lerpColor('#ffffff', baseColor, t);
+                const fg = t > 0.55 ? '#ffffff' : '#182a44';
+                return (
+                  <td key={i} title={`${v.toFixed(1)}%`} style={{ padding: '4px 2px', textAlign: 'center', background: bg, color: fg, borderRadius: 2 }}>
+                    {v.toFixed(0)}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -171,10 +171,11 @@ export default function EmbarquePanel() {
       </div>
 
       <div className="scada-panel" style={{ padding: '12px 14px' }}>
-        <div className="scada-label" style={{ color: '#182a44', fontSize: 11, marginBottom: 10 }}>EVOLUCIÓN MENSUAL DE LA COMPOSICIÓN POR FEEDER</div>
+        <div className="scada-label" style={{ color: '#182a44', fontSize: 11, marginBottom: 4 }}>EVOLUCIÓN MENSUAL DE LA COMPOSICIÓN POR FEEDER</div>
+        <div style={{ fontSize: 10, color: '#54637a', marginBottom: 10 }}>% de participación de cada feeder dentro de su cancha, mes a mes — más oscuro = mayor participación ese mes.</div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 18 }}>
-          <MonthlyTrendChart title="CANCHA MAGNETITA" monthly={monthly} cancha="pm" feederCount={5} />
-          <MonthlyTrendChart title="CANCHA CNN" monthly={monthly} cancha="cnn" feederCount={6} />
+          <MonthlyHeatmap title="CANCHA MAGNETITA" monthly={monthly} cancha="pm" feederCount={5} baseColor={CANCHA_COLOR.pm} />
+          <MonthlyHeatmap title="CANCHA CNN" monthly={monthly} cancha="cnn" feederCount={6} baseColor={CANCHA_COLOR.cnn} />
         </div>
       </div>
 
