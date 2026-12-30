@@ -153,29 +153,55 @@ function MonthlyHeatmap({ title, monthly, cancha, feederCount, baseColor, active
   );
 }
 
-// Schematic ship + shiploader boom, drawn to sit on the Hero's dark gradient
-// without its own background — just context for "origen del embarque", not
-// a mascot. Two falling dots echo the PM/CNN colors from the split bar below.
+// Schematic dock + shiploader + bulk carrier, drawn to sit on the Hero's
+// dark gradient without its own background — context for "origen del
+// embarque", scaled like a real ore carrier (boxy hull, flat deck, raked bow
+// only — a symmetric taper at both ends is what reads as a submarine).
+// Falling dots echo the PM/CNN colors from the split bar below.
 function ShipCraneArt() {
   return (
-    <svg viewBox="0 0 150 68" style={{ width: 150, height: 'auto', display: 'block', flex: 'none' }}>
-      {/* hull */}
-      <path d="M8 48 L20 36 L126 36 L138 48 Z" fill="#1c3156" stroke="#6f87ad" strokeWidth={1.6} strokeLinejoin="round" />
-      <rect x="30" y="31" width="90" height="5" rx="1" fill="#1c3156" stroke="#6f87ad" strokeWidth={1.4} />
-      {[40, 58, 76, 94].map((x) => (
-        <rect key={x} x={x} y="39" width="12" height="4" rx="1" fill="#0a1322" opacity="0.6" />
-      ))}
-      <rect x="108" y="20" width="18" height="16" rx="1.2" fill="#1c3156" stroke="#6f87ad" strokeWidth={1.4} />
-      <line x1="48" y1="48" x2="146" y2="48" stroke="#3f77e8" strokeWidth={1} opacity="0.45" />
+    <svg viewBox="0 0 280 108" style={{ width: 300, height: 'auto', display: 'block', flex: 'none', overflow: 'visible' }}>
+      {/* dock */}
+      <rect x="0" y="60" width="72" height="9" rx="1" fill="#9db2d6" opacity="0.35" stroke="#6f87ad" strokeWidth={1.4} />
+      <g stroke="#6f87ad" strokeWidth={2.2} strokeLinecap="round">
+        <line x1="12" y1="69" x2="12" y2="98" />
+        <line x1="36" y1="69" x2="36" y2="98" />
+        <line x1="60" y1="69" x2="60" y2="98" />
+      </g>
+      <g stroke="#6f87ad" strokeWidth={1} opacity="0.55">
+        <line x1="12" y1="82" x2="36" y2="88" />
+        <line x1="36" y1="88" x2="60" y2="82" />
+      </g>
+      <circle cx="20" cy="58" r="3.2" fill="none" stroke="#9db2d6" strokeWidth={1.6} />
+      <line x1="20" y1="61" x2="20" y2="69" stroke="#9db2d6" strokeWidth={1.6} />
 
       {/* shiploader mast + boom + chute */}
-      <g stroke="#9db2d6" strokeWidth={1.6} fill="none" strokeLinecap="round" strokeLinejoin="round">
-        <line x1="34" y1="8" x2="34" y2="36" />
-        <line x1="34" y1="12" x2="86" y2="28" />
-        <line x1="84" y1="28" x2="84" y2="34" />
-      </g>
-      <circle cx="85" cy="36" r="1.6" fill="#3f8ef5" />
-      <circle cx="88" cy="40" r="1.3" fill="#f7bb6c" />
+      <rect x="44" y="14" width="6" height="47" fill="#1c3156" stroke="#9db2d6" strokeWidth={1.4} />
+      <rect x="35" y="14" width="8" height="11" fill="#1c3156" stroke="#9db2d6" strokeWidth={1.2} />
+      <path d="M50 18 L222 46 L222 51 L50 24 Z" fill="#9db2d6" opacity="0.9" />
+      <line x1="221" y1="48" x2="221" y2="64" stroke="#9db2d6" strokeWidth={1.8} strokeLinecap="round" />
+      <circle cx="222" cy="67" r="1.9" fill="#3f8ef5" />
+      <circle cx="226" cy="72" r="1.6" fill="#f7bb6c" />
+      <circle cx="217" cy="71" r="1.4" fill="#3f8ef5" opacity="0.75" />
+
+      {/* bulk carrier: flat deck + raked bow only (no stern taper, so it reads as a ship, not a sub) */}
+      <path d="M80 40 L230 40 L258 60 L258 86 L80 86 Z" fill="#c9d6ea" stroke="#6f87ad" strokeWidth={1.8} strokeLinejoin="round" />
+      <rect x="80" y="76" width="178" height="10" fill="#6f87ad" opacity="0.3" />
+      <line x1="76" y1="86" x2="264" y2="86" stroke="#3f77e8" strokeWidth={1} opacity="0.5" />
+      {[252, 257, 262].map((x, i) => (
+        <line key={x} x1={x} y1={70 + i * 4} x2={x + 5} y2={70 + i * 4} stroke="#6f87ad" strokeWidth={1} opacity="0.6" />
+      ))}
+
+      {/* bridge + funnel at stern */}
+      <rect x="84" y="14" width="32" height="26" rx="1" fill="#1c3156" stroke="#6f87ad" strokeWidth={1.6} />
+      {[90, 99, 108].map((x) => <rect key={x} x={x} y="21" width="5" height="6" rx="0.6" fill="#9db2d6" opacity="0.85" />)}
+      <rect x="104" y="5" width="9" height="10" fill="#1c3156" stroke="#6f87ad" strokeWidth={1.4} />
+      <line x1="99" y1="14" x2="99" y2="5" stroke="#9db2d6" strokeWidth={1.2} />
+
+      {/* hatch covers along the main deck */}
+      {[123, 146, 169, 192, 212].map((x) => (
+        <rect key={x} x={x} y="32" width="16" height="9" rx="1" fill="#0a1322" opacity="0.5" stroke="#6f87ad" strokeWidth={0.8} />
+      ))}
     </svg>
   );
 }
@@ -236,7 +262,9 @@ function Hero({ grandTotal, generatedFrom, vessels }) {
           </div>
         </div>
 
-        <ShipCraneArt />
+        <div style={{ marginLeft: -64, position: 'relative' }}>
+          <ShipCraneArt />
+        </div>
       </div>
     </div>
   );
