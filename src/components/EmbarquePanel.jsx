@@ -38,14 +38,14 @@ function ProfileChart({ title, profile, monthPctByFeeder, monthLabel, hasMonthDa
   return (
     <div>
       <div className="scada-label" style={{ marginBottom: 8 }}>{title}</div>
-      <div style={{ height: 190 }}>
+      <div style={{ height: 300 }}>
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 6, right: 14, bottom: 0, left: 0 }} barGap={2} barCategoryGap="28%">
+          <BarChart data={data} margin={{ top: 6, right: 14, bottom: 0, left: 0 }} barGap={3} barCategoryGap="16%">
             <CartesianGrid stroke="#e2e7ef" strokeDasharray="2 4" vertical={false} />
-            <XAxis dataKey="feeder" tick={{ fill: '#54637a', fontSize: 9.5, fontFamily: 'JetBrains Mono, monospace' }} axisLine={{ stroke: '#e2e7ef' }} tickLine={false} />
+            <XAxis dataKey="feeder" tick={{ fill: '#54637a', fontSize: 11.5, fontFamily: 'JetBrains Mono, monospace' }} axisLine={{ stroke: '#e2e7ef' }} tickLine={false} />
             <YAxis
               domain={[0, 'auto']} tickFormatter={(v) => `${v}%`}
-              tick={{ fill: '#54637a', fontSize: 9, fontFamily: 'JetBrains Mono, monospace' }} axisLine={{ stroke: '#e2e7ef' }} tickLine={false} width={34}
+              tick={{ fill: '#54637a', fontSize: 10.5, fontFamily: 'JetBrains Mono, monospace' }} axisLine={{ stroke: '#e2e7ef' }} tickLine={false} width={38}
             />
             <Tooltip
               contentStyle={{ background: '#f6f8fb', border: '1px solid #e2e7ef', borderRadius: 4, fontSize: 11, fontFamily: 'JetBrains Mono, monospace' }}
@@ -67,10 +67,10 @@ function ProfileChart({ title, profile, monthPctByFeeder, monthLabel, hasMonthDa
                 formatter={(value) => <span style={{ fontSize: 10, color: '#54637a', fontFamily: 'JetBrains Mono, monospace' }}>{value}</span>}
               />
             )}
-            <Bar dataKey="avgPct" name="Año completo 2026" fill={baseColor} radius={[3, 3, 0, 0]} maxBarSize={22}>
-              <ErrorBar dataKey="range" width={4} strokeWidth={1.5} stroke="#54637a" />
+            <Bar dataKey="avgPct" name="Año completo 2026" fill={baseColor} radius={[3, 3, 0, 0]} maxBarSize={46}>
+              <ErrorBar dataKey="range" width={6} strokeWidth={1.75} stroke="#54637a" />
             </Bar>
-            {hasMonthData && <Bar dataKey="monthPct" name={monthLabel} fill={lightTone} radius={[3, 3, 0, 0]} maxBarSize={22} />}
+            {hasMonthData && <Bar dataKey="monthPct" name={monthLabel} fill={lightTone} radius={[3, 3, 0, 0]} maxBarSize={46} />}
           </BarChart>
         </ResponsiveContainer>
       </div>
