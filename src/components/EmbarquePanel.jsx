@@ -1,10 +1,9 @@
 import {
-  ResponsiveContainer, ComposedChart, Bar, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ErrorBar,
-  PieChart, Pie, Cell, Legend,
+  ResponsiveContainer, ComposedChart, Bar, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ErrorBar, Cell,
 } from 'recharts';
 import { useAcopio } from '../store/AcopioContext';
 import { fmt } from '../utils/format';
-import { lerpColor } from '../utils/color';
+import { lerpColor, shade } from '../utils/color';
 import { MESES } from '../constants';
 import { EMBARQUE_DATA, SHIFT_DETAIL } from '../data/embarqueData';
 import KpiIcon from './KpiIcon';
@@ -15,17 +14,24 @@ function monthLabelOf(month) {
   return `${MESES[m - 1]} ${y}`;
 }
 
-const FEEDER_COLOR = ['#1a73e8', '#1f9d55', '#ef9b3a', '#8a5fd6', '#dc2626', '#2bb3c0'];
 const CANCHA_COLOR = { pm: '#1a73e8', cnn: '#ef9b3a' };
 
 const MONTH_LABEL = { '01': 'ENE', '02': 'FEB', '03': 'MAR', '04': 'ABR', '05': 'MAY', '06': 'JUN', '07': 'JUL', '08': 'AGO', '09': 'SEP', '10': 'OCT', '11': 'NOV', '12': 'DIC' };
 
-function profileChartData(profile, monthPctByFeeder) {
-  return profile.map((p) => ({
+// Tonal ramp within a cancha's own hue (darkest -> lightest), instead of an
+// arbitrary rainbow across feeders — keeps PM reading as "blue family" and
+// CNN as "orange family" at a glance.
+function feederTone(base, i, n) {
+  const t = n > 1 ? i / (n - 1) : 0;
+  return shade(base, -0.34 + t * 0.8);
+}
+
+function profileChartData(profile, monthPctByFeeder, baseColor) {
+  return profile.map((p, i) => ({
     feeder: `Feeder ${p.feeder}`,
     avgPct: p.avgPct,
     range: [Math.max(0, p.avgPct - p.sdPct), p.avgPct + p.sdPct],
-    color: FEEDER_COLOR[p.feeder - 1] || '#54637a',
+    color: feederTone(baseColor, i, profile.length),
     totalTon: p.totalTon,
     monthPct: monthPctByFeeder ? (monthPctByFeeder[p.feeder] ?? null) : null,
   }));
@@ -43,8 +49,8 @@ function diamondShape(props) {
   );
 }
 
-function ProfileChart({ title, profile, feederCount, monthPctByFeeder, monthLabel, hasMonthData }) {
-  const data = profileChartData(profile, hasMonthData ? monthPctByFeeder : null);
+function ProfileChart({ title, profile, feederCount, monthPctByFeeder, monthLabel, hasMonthData, baseColor }) {
+  const data = profileChartData(profile, hasMonthData ? monthPctByFeeder : null, baseColor);
   return (
     <div>
       <div className="scada-label" style={{ marginBottom: 8 }}>{title}</div>
@@ -146,31 +152,61 @@ function MonthlyHeatmap({ title, monthly, cancha, feederCount, baseColor, active
   );
 }
 
-function SplitDonut({ grandTotal }) {
+function Hero({ grandTotal, generatedFrom, vessels }) {
   const total = grandTotal.pm + grandTotal.cnn;
-  const data = [
-    { name: 'Magnetita', value: grandTotal.pm, color: CANCHA_COLOR.pm },
-    { name: 'CNN', value: grandTotal.cnn, color: CANCHA_COLOR.cnn },
-  ];
+  const pmPct = total ? (grandTotal.pm / total) * 100 : 0;
+  const cnnPct = 100 - pmPct;
+  const dates = vessels.flatMap((v) => [v.dateFrom, v.dateTo]).sort();
+  const span = dates.length ? `${dates[0]} → ${dates[dates.length - 1]}` : '—';
+
   return (
-    <div>
-      <div className="scada-label" style={{ marginBottom: 8 }}>ORIGEN DEL EMBARQUE 2026 — POR CANCHA</div>
-      <div style={{ height: 190, display: 'flex', alignItems: 'center' }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie data={data} dataKey="value" nameKey="name" innerRadius={48} outerRadius={72} paddingAngle={2} isAnimationActive={false}>
-              {data.map((d, i) => <Cell key={i} fill={d.color} />)}
-            </Pie>
-            <Tooltip
-              contentStyle={{ background: '#f6f8fb', border: '1px solid #e2e7ef', borderRadius: 4, fontSize: 11, fontFamily: 'JetBrains Mono, monospace' }}
-              formatter={(v, name) => [`${fmt(Math.round(v))} t (${(v / total * 100).toFixed(1)}%)`, name]}
-            />
-            <Legend
-              iconType="square" iconSize={10}
-              formatter={(name) => <span style={{ fontSize: 10.5, color: '#54637a', fontFamily: 'JetBrains Mono, monospace' }}>{name}</span>}
-            />
-          </PieChart>
-        </ResponsiveContainer>
+    <div
+      className="font-mono-scada"
+      style={{
+        position: 'relative', overflow: 'hidden', borderRadius: 6,
+        background: 'linear-gradient(135deg, #0a1322 0%, #15253e 48%, #1c3156 100%)',
+        padding: '22px 26px 20px',
+      }}
+    >
+      <div
+        style={{
+          position: 'absolute', right: -60, top: -60, width: 260, height: 260, borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(63,119,232,0.22), transparent 70%)', pointerEvents: 'none',
+        }}
+      />
+      <div className="scada-label" style={{ color: '#8ea4c7', marginBottom: 14, position: 'relative' }}>
+        ORIGEN DEL EMBARQUE — AÑO 2026
+      </div>
+      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 34, flexWrap: 'wrap', position: 'relative' }}>
+        <div style={{ flex: 'none' }}>
+          <div style={{ fontSize: 46, fontWeight: 700, lineHeight: 1, color: '#f3f6fb', textShadow: '0 0 24px rgba(63,119,232,0.4)' }}>
+            {fmt(Math.round(total))}<span style={{ fontSize: 19, color: '#8ea4c7', fontWeight: 600, marginLeft: 6 }}>t</span>
+          </div>
+          <div style={{ fontSize: 10.5, color: '#7d93b8', marginTop: 8 }}>
+            {generatedFrom.validVessels} naves reconciliadas · {span}
+          </div>
+        </div>
+
+        <div style={{ flex: '1 1 320px', minWidth: 280, paddingBottom: 2 }}>
+          <div style={{ display: 'flex', height: 16, borderRadius: 8, overflow: 'hidden', boxShadow: '0 0 0 1px rgba(255,255,255,0.1)' }}>
+            <div style={{ width: `${pmPct}%`, background: 'linear-gradient(90deg, #175bc4, #3f8ef5)' }} />
+            <div style={{ width: `${cnnPct}%`, background: 'linear-gradient(90deg, #ef9b3a, #f7bb6c)' }} />
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 9, fontSize: 11.5 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ width: 8, height: 8, borderRadius: 2, background: '#3f8ef5', display: 'inline-block' }} />
+              <span style={{ color: '#c9d6ea' }}>Magnetita</span>
+              <span style={{ color: '#f3f6fb', fontWeight: 700 }}>{pmPct.toFixed(1)}%</span>
+              <span style={{ color: '#7d93b8' }}>· {fmt(Math.round(grandTotal.pm))} t</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ color: '#7d93b8' }}>{fmt(Math.round(grandTotal.cnn))} t ·</span>
+              <span style={{ color: '#f3f6fb', fontWeight: 700 }}>{cnnPct.toFixed(1)}%</span>
+              <span style={{ color: '#c9d6ea' }}>CNN</span>
+              <span style={{ width: 8, height: 8, borderRadius: 2, background: '#f7bb6c', display: 'inline-block' }} />
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -334,6 +370,8 @@ export default function EmbarquePanel() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <Hero grandTotal={grandTotal} generatedFrom={generatedFrom} vessels={vessels} />
+
       <div className="kpi-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
         {kpis.map((k, i) => (
           <div key={i} className="scada-panel kpi-card" style={{ padding: '10px 12px 10px 15px', position: 'relative', overflow: 'hidden' }}>
@@ -354,21 +392,22 @@ export default function EmbarquePanel() {
         <div className="scada-label" style={{ color: '#182a44', fontSize: 11, marginBottom: 4 }}>MODELO ESTADÍSTICO DE ORIGEN DE CARGA EMBARCADA — AÑO COMPLETO 2026</div>
         <div style={{ fontSize: 10.5, color: '#54637a', marginBottom: 10, maxWidth: 820 }}>
           Para cada nave, el detalle de baldadas por feeder (×11,2 = toneladas) se reescala proporcionalmente para calzar
-          exacto con el tonelaje oficial embarcado por turno de esa misma nave. Las barras y el mapa de calor son el
-          promedio/rango observado a lo largo de {generatedFrom.validVessels} naves del año 2026 — no cambian con el mes
-          seleccionado arriba, para mantener la base estadística completa. El rombo <svg width="8" height="8" style={{ verticalAlign: 'middle' }}><path d="M4 0 L8 4 L4 8 L0 4 Z" fill="#182a44" /></svg> y
-          el recuadro marcan dónde cae {monthLabelOf(month)} dentro de ese rango.
+          exacto con el tonelaje oficial embarcado por turno de esa misma nave. Las barras son el promedio/rango
+          observado a lo largo de {generatedFrom.validVessels} naves del año 2026 — no cambian con el mes seleccionado
+          arriba, para mantener la base estadística completa. El rombo <svg width="8" height="8" style={{ verticalAlign: 'middle' }}><path d="M4 0 L8 4 L4 8 L0 4 Z" fill="#182a44" /></svg> marca
+          dónde cae {monthLabelOf(month)} dentro de ese rango.
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 18 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
           <ProfileChart
             title="% ORIGEN POR FEEDER — CANCHA MAGNETITA" profile={pmProfile} feederCount={5}
             monthPctByFeeder={monthPmPct} monthLabel={monthLabelOf(month)} hasMonthData={hasMonthData}
+            baseColor={CANCHA_COLOR.pm}
           />
           <ProfileChart
             title="% ORIGEN POR FEEDER — CANCHA CNN" profile={cnnProfile} feederCount={6}
             monthPctByFeeder={monthCnnPct} monthLabel={monthLabelOf(month)} hasMonthData={hasMonthData}
+            baseColor={CANCHA_COLOR.cnn}
           />
-          <SplitDonut grandTotal={grandTotal} />
         </div>
       </div>
 
