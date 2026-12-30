@@ -256,7 +256,7 @@ function Hero({ grandTotal, generatedFrom, vessels }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <span style={{ color: '#7d93b8' }}>{fmt(Math.round(grandTotal.cnn))} t ·</span>
               <span style={{ color: '#f3f6fb', fontWeight: 700 }}>{cnnPct.toFixed(1)}%</span>
-              <span style={{ color: '#c9d6ea' }}>CNN</span>
+              <span style={{ color: '#c9d6ea' }}>Pellet Feed</span>
               <span style={{ width: 8, height: 8, borderRadius: 2, background: '#f7bb6c', display: 'inline-block' }} />
             </div>
           </div>
