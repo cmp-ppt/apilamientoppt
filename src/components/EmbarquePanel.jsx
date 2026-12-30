@@ -7,6 +7,7 @@ import { lerpColor, shade } from '../utils/color';
 import { MESES } from '../constants';
 import { EMBARQUE_DATA, SHIFT_DETAIL } from '../data/embarqueData';
 import KpiIcon from './KpiIcon';
+import FeederIcon from './FeederIcon';
 import { useState, useEffect } from 'react';
 
 function monthLabelOf(month) {
@@ -28,6 +29,19 @@ function profileChartData(profile, monthPctByFeeder) {
   }));
 }
 
+// Same feeder glyph already used in the Acopio/Secado pile view — reused
+// here (not a new drawing) so the two tabs read as one visual language.
+function FeederAxisTick({ x, y, payload, color }) {
+  return (
+    <g>
+      <text x={x} y={y + 12} textAnchor="middle" fontSize={11} fontFamily="JetBrains Mono, monospace" fill="#54637a">
+        {payload.value}
+      </text>
+      <FeederIcon x={x} y={y + 20} size={20} color={color} running />
+    </g>
+  );
+}
+
 // Grouped (paired) 2D bars, never 3D: perspective on a 3D bar makes the back
 // bar read shorter than it is, which is exactly the "can't tell them apart"
 // problem this chart exists to solve. Two bars per feeder, same baseline,
@@ -38,11 +52,15 @@ function ProfileChart({ title, profile, monthPctByFeeder, monthLabel, hasMonthDa
   return (
     <div>
       <div className="scada-label" style={{ marginBottom: 8 }}>{title}</div>
-      <div style={{ height: 300 }}>
+      <div style={{ height: 280 }}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 6, right: 14, bottom: 0, left: 0 }} barGap={3} barCategoryGap="16%">
             <CartesianGrid stroke="#e2e7ef" strokeDasharray="2 4" vertical={false} />
-            <XAxis dataKey="feeder" tick={{ fill: '#54637a', fontSize: 11.5, fontFamily: 'JetBrains Mono, monospace' }} axisLine={{ stroke: '#e2e7ef' }} tickLine={false} />
+            <XAxis
+              dataKey="feeder" height={46} interval={0}
+              tick={(props) => <FeederAxisTick {...props} color={baseColor} />}
+              axisLine={{ stroke: '#e2e7ef' }} tickLine={false}
+            />
             <YAxis
               domain={[0, 'auto']} tickFormatter={(v) => `${v}%`}
               tick={{ fill: '#54637a', fontSize: 10.5, fontFamily: 'JetBrains Mono, monospace' }} axisLine={{ stroke: '#e2e7ef' }} tickLine={false} width={38}
@@ -67,10 +85,10 @@ function ProfileChart({ title, profile, monthPctByFeeder, monthLabel, hasMonthDa
                 formatter={(value) => <span style={{ fontSize: 10, color: '#54637a', fontFamily: 'JetBrains Mono, monospace' }}>{value}</span>}
               />
             )}
-            <Bar dataKey="avgPct" name="Año completo 2026" fill={baseColor} radius={[3, 3, 0, 0]} maxBarSize={46}>
+            <Bar dataKey="avgPct" name="Año completo 2026" fill={baseColor} radius={[3, 3, 0, 0]} maxBarSize={38}>
               <ErrorBar dataKey="range" width={6} strokeWidth={1.75} stroke="#54637a" />
             </Bar>
-            {hasMonthData && <Bar dataKey="monthPct" name={monthLabel} fill={lightTone} radius={[3, 3, 0, 0]} maxBarSize={46} />}
+            {hasMonthData && <Bar dataKey="monthPct" name={monthLabel} fill={lightTone} radius={[3, 3, 0, 0]} maxBarSize={38} />}
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -135,6 +153,33 @@ function MonthlyHeatmap({ title, monthly, cancha, feederCount, baseColor, active
   );
 }
 
+// Schematic ship + shiploader boom, drawn to sit on the Hero's dark gradient
+// without its own background — just context for "origen del embarque", not
+// a mascot. Two falling dots echo the PM/CNN colors from the split bar below.
+function ShipCraneArt() {
+  return (
+    <svg viewBox="0 0 150 68" style={{ width: 150, height: 'auto', display: 'block', flex: 'none' }}>
+      {/* hull */}
+      <path d="M8 48 L20 36 L126 36 L138 48 Z" fill="#1c3156" stroke="#6f87ad" strokeWidth={1.6} strokeLinejoin="round" />
+      <rect x="30" y="31" width="90" height="5" rx="1" fill="#1c3156" stroke="#6f87ad" strokeWidth={1.4} />
+      {[40, 58, 76, 94].map((x) => (
+        <rect key={x} x={x} y="39" width="12" height="4" rx="1" fill="#0a1322" opacity="0.6" />
+      ))}
+      <rect x="108" y="20" width="18" height="16" rx="1.2" fill="#1c3156" stroke="#6f87ad" strokeWidth={1.4} />
+      <line x1="48" y1="48" x2="146" y2="48" stroke="#3f77e8" strokeWidth={1} opacity="0.45" />
+
+      {/* shiploader mast + boom + chute */}
+      <g stroke="#9db2d6" strokeWidth={1.6} fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <line x1="34" y1="8" x2="34" y2="36" />
+        <line x1="34" y1="12" x2="86" y2="28" />
+        <line x1="84" y1="28" x2="84" y2="34" />
+      </g>
+      <circle cx="85" cy="36" r="1.6" fill="#3f8ef5" />
+      <circle cx="88" cy="40" r="1.3" fill="#f7bb6c" />
+    </svg>
+  );
+}
+
 function Hero({ grandTotal, generatedFrom, vessels }) {
   const total = grandTotal.pm + grandTotal.cnn;
   const pmPct = total ? (grandTotal.pm / total) * 100 : 0;
@@ -162,8 +207,8 @@ function Hero({ grandTotal, generatedFrom, vessels }) {
       </div>
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 34, flexWrap: 'wrap', position: 'relative' }}>
         <div style={{ flex: 'none' }}>
-          <div style={{ fontSize: 46, fontWeight: 700, lineHeight: 1, color: '#f3f6fb', textShadow: '0 0 24px rgba(63,119,232,0.4)' }}>
-            {fmt(Math.round(total))}<span style={{ fontSize: 19, color: '#8ea4c7', fontWeight: 600, marginLeft: 6 }}>t</span>
+          <div style={{ fontSize: 36, fontWeight: 700, lineHeight: 1, color: '#f3f6fb', textShadow: '0 0 24px rgba(63,119,232,0.4)' }}>
+            {fmt(Math.round(total))}<span style={{ fontSize: 16, color: '#8ea4c7', fontWeight: 600, marginLeft: 6 }}>t</span>
           </div>
           <div style={{ fontSize: 10.5, color: '#7d93b8', marginTop: 8 }}>
             {generatedFrom.validVessels} naves reconciliadas · {span}
@@ -190,6 +235,8 @@ function Hero({ grandTotal, generatedFrom, vessels }) {
             </div>
           </div>
         </div>
+
+        <ShipCraneArt />
       </div>
     </div>
   );
