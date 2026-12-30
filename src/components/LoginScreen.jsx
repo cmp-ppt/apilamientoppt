@@ -29,7 +29,7 @@ export default function LoginScreen() {
         <div style={{ padding: '28px 28px 24px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
           <img src={cmpLogo} alt="CMP" style={{ height: 44, width: 'auto', marginBottom: 18 }} />
           <h1 style={{ fontSize: 15, fontWeight: 700, letterSpacing: 1, color: '#182a44', margin: 0, fontFamily: "'JetBrains Mono',monospace" }}>
-            ACOPIO Y SECADO
+            APILAMIENTO Y EMBARQUE
           </h1>
           <p className="scada-label" style={{ marginTop: 4, marginBottom: 24, textAlign: 'center' }}>Puerto Punta Totoralillo</p>
 

@@ -39,7 +39,7 @@ export default function Header() {
         </div>
         <div>
           <h1 className="font-mono-scada" style={{ fontSize: 15, fontWeight: 700, letterSpacing: 1, color: '#182a44', margin: 0 }}>
-            ACOPIO Y SECADO
+            APILAMIENTO Y EMBARQUE
           </h1>
           <p className="scada-label" style={{ marginTop: 2, letterSpacing: 1 }}>Puerto Punta Totoralillo · CMP — Compañía Minera del Pacífico</p>
         </div>

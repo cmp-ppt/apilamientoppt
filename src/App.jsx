@@ -66,7 +66,7 @@ function Dashboard() {
       {!isSF && !isEmbarque && <PrintShiftSummary />}
 
       <footer className="no-print" style={{ textAlign: 'center', padding: '14px 0 6px', fontSize: 13, color: '#54637a' }}>
-        Dashboard Acopio y Secado v2.5 — Diseñado por Héctor Garrido Pérez
+        Dashboard Apilamiento y Embarque v2.5 — Diseñado por Héctor Garrido Pérez
       </footer>
 
       <ModalRoot />
