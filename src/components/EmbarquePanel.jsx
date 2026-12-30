@@ -1,5 +1,5 @@
 import {
-  ResponsiveContainer, ComposedChart, Bar, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ErrorBar, Cell,
+  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ErrorBar, Legend,
 } from 'recharts';
 import { useAcopio } from '../store/AcopioContext';
 import { fmt } from '../utils/format';
@@ -18,45 +18,29 @@ const CANCHA_COLOR = { pm: '#1a73e8', cnn: '#ef9b3a' };
 
 const MONTH_LABEL = { '01': 'ENE', '02': 'FEB', '03': 'MAR', '04': 'ABR', '05': 'MAY', '06': 'JUN', '07': 'JUL', '08': 'AGO', '09': 'SEP', '10': 'OCT', '11': 'NOV', '12': 'DIC' };
 
-// Tonal ramp within a cancha's own hue (darkest -> lightest), instead of an
-// arbitrary rainbow across feeders — keeps PM reading as "blue family" and
-// CNN as "orange family" at a glance.
-function feederTone(base, i, n) {
-  const t = n > 1 ? i / (n - 1) : 0;
-  return shade(base, -0.34 + t * 0.8);
-}
-
-function profileChartData(profile, monthPctByFeeder, baseColor) {
-  return profile.map((p, i) => ({
-    feeder: `Feeder ${p.feeder}`,
+function profileChartData(profile, monthPctByFeeder) {
+  return profile.map((p) => ({
+    feeder: `F${p.feeder}`,
     avgPct: p.avgPct,
     range: [Math.max(0, p.avgPct - p.sdPct), p.avgPct + p.sdPct],
-    color: feederTone(baseColor, i, profile.length),
     totalTon: p.totalTon,
-    monthPct: monthPctByFeeder ? (monthPctByFeeder[p.feeder] ?? null) : null,
+    monthPct: monthPctByFeeder ? (monthPctByFeeder[p.feeder] ?? 0) : null,
   }));
 }
 
-function diamondShape(props) {
-  const { cx, cy, payload } = props;
-  if (payload.monthPct == null || cx == null || cy == null) return null;
-  const s = 4.5;
-  return (
-    <path
-      d={`M ${cx} ${cy - s} L ${cx + s} ${cy} L ${cx} ${cy + s} L ${cx - s} ${cy} Z`}
-      fill="#182a44" stroke="#ffffff" strokeWidth={1}
-    />
-  );
-}
-
-function ProfileChart({ title, profile, feederCount, monthPctByFeeder, monthLabel, hasMonthData, baseColor }) {
-  const data = profileChartData(profile, hasMonthData ? monthPctByFeeder : null, baseColor);
+// Grouped (paired) 2D bars, never 3D: perspective on a 3D bar makes the back
+// bar read shorter than it is, which is exactly the "can't tell them apart"
+// problem this chart exists to solve. Two bars per feeder, same baseline,
+// same axis — año (solid) vs mes activo (tinted), directly comparable.
+function ProfileChart({ title, profile, monthPctByFeeder, monthLabel, hasMonthData, baseColor }) {
+  const data = profileChartData(profile, hasMonthData ? monthPctByFeeder : null);
+  const lightTone = shade(baseColor, 0.62);
   return (
     <div>
       <div className="scada-label" style={{ marginBottom: 8 }}>{title}</div>
       <div style={{ height: 190 }}>
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={data} margin={{ top: 6, right: 14, bottom: 0, left: 0 }}>
+          <BarChart data={data} margin={{ top: 6, right: 14, bottom: 0, left: 0 }} barGap={2} barCategoryGap="28%">
             <CartesianGrid stroke="#e2e7ef" strokeDasharray="2 4" vertical={false} />
             <XAxis dataKey="feeder" tick={{ fill: '#54637a', fontSize: 9.5, fontFamily: 'JetBrains Mono, monospace' }} axisLine={{ stroke: '#e2e7ef' }} tickLine={false} />
             <YAxis
@@ -69,28 +53,27 @@ function ProfileChart({ title, profile, feederCount, monthPctByFeeder, monthLabe
               formatter={(v, name, props) => {
                 const d = props.payload;
                 if (name === 'avgPct') {
-                  return [`${v}% promedio (±${(d.range[1] - v).toFixed(1)}pp) · ${fmt(Math.round(d.totalTon))} t año`, 'Participación año'];
+                  return [`${v}% promedio (±${(d.range[1] - v).toFixed(1)}pp) · ${fmt(Math.round(d.totalTon))} t`, 'Año completo 2026'];
                 }
-                if (name === 'monthPct' && v != null) {
-                  return [`${v.toFixed(1)}%`, `Participación ${monthLabel}`];
+                if (name === 'monthPct') {
+                  return [`${v.toFixed(1)}%`, monthLabel];
                 }
                 return null;
               }}
             />
-            <Bar dataKey="avgPct" radius={[3, 3, 0, 0]}>
-              {data.map((d, i) => <Cell key={i} fill={d.color} />)}
+            {hasMonthData && (
+              <Legend
+                verticalAlign="top" align="right" height={22} iconType="square" iconSize={9}
+                formatter={(value) => <span style={{ fontSize: 10, color: '#54637a', fontFamily: 'JetBrains Mono, monospace' }}>{value}</span>}
+              />
+            )}
+            <Bar dataKey="avgPct" name="Año completo 2026" fill={baseColor} radius={[3, 3, 0, 0]} maxBarSize={22}>
               <ErrorBar dataKey="range" width={4} strokeWidth={1.5} stroke="#54637a" />
             </Bar>
-            {hasMonthData && <Scatter dataKey="monthPct" shape={diamondShape} legendType="diamond" />}
-          </ComposedChart>
+            {hasMonthData && <Bar dataKey="monthPct" name={monthLabel} fill={lightTone} radius={[3, 3, 0, 0]} maxBarSize={22} />}
+          </BarChart>
         </ResponsiveContainer>
       </div>
-      {hasMonthData && (
-        <div style={{ fontSize: 9, color: '#54637a', marginTop: 2, display: 'flex', alignItems: 'center', gap: 5 }}>
-          <svg width="9" height="9"><path d="M4.5 0 L9 4.5 L4.5 9 L0 4.5 Z" fill="#182a44" /></svg>
-          participación real de {monthLabel}
-        </div>
-      )}
     </div>
   );
 }
@@ -392,19 +375,18 @@ export default function EmbarquePanel() {
         <div className="scada-label" style={{ color: '#182a44', fontSize: 11, marginBottom: 4 }}>MODELO ESTADÍSTICO DE ORIGEN DE CARGA EMBARCADA — AÑO COMPLETO 2026</div>
         <div style={{ fontSize: 10.5, color: '#54637a', marginBottom: 10, maxWidth: 820 }}>
           Para cada nave, el detalle de baldadas por feeder (×11,2 = toneladas) se reescala proporcionalmente para calzar
-          exacto con el tonelaje oficial embarcado por turno de esa misma nave. Las barras son el promedio/rango
-          observado a lo largo de {generatedFrom.validVessels} naves del año 2026 — no cambian con el mes seleccionado
-          arriba, para mantener la base estadística completa. El rombo <svg width="8" height="8" style={{ verticalAlign: 'middle' }}><path d="M4 0 L8 4 L4 8 L0 4 Z" fill="#182a44" /></svg> marca
-          dónde cae {monthLabelOf(month)} dentro de ese rango.
+          exacto con el tonelaje oficial embarcado por turno de esa misma nave. La barra oscura es el promedio ± rango
+          observado a lo largo de {generatedFrom.validVessels} naves del año 2026 (no cambia con el mes); la barra clara
+          junto a ella es la participación real de {monthLabelOf(month)}, para comparar ambas de un vistazo.
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
           <ProfileChart
-            title="% ORIGEN POR FEEDER — CANCHA MAGNETITA" profile={pmProfile} feederCount={5}
+            title="% ORIGEN POR FEEDER — CANCHA MAGNETITA" profile={pmProfile}
             monthPctByFeeder={monthPmPct} monthLabel={monthLabelOf(month)} hasMonthData={hasMonthData}
             baseColor={CANCHA_COLOR.pm}
           />
           <ProfileChart
-            title="% ORIGEN POR FEEDER — CANCHA CNN" profile={cnnProfile} feederCount={6}
+            title="% ORIGEN POR FEEDER — CANCHA CNN" profile={cnnProfile}
             monthPctByFeeder={monthCnnPct} monthLabel={monthLabelOf(month)} hasMonthData={hasMonthData}
             baseColor={CANCHA_COLOR.cnn}
           />
