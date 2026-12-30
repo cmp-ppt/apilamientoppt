@@ -110,7 +110,7 @@ function MonthlyHeatmap({ title, monthly, cancha, feederCount, baseColor, active
   return (
     <div>
       <div className="scada-label" style={{ marginBottom: 8 }}>{title}</div>
-      <table className="font-mono-scada" style={{ borderCollapse: 'collapse', width: '100%', fontSize: 9.5 }}>
+      <table className="font-mono-scada" style={{ borderCollapse: 'collapse', width: '100%', fontSize: 10.5 }}>
         <thead>
           <tr>
             <th style={{ textAlign: 'left', padding: '3px 6px', color: '#54637a' }}></th>
@@ -141,7 +141,7 @@ function MonthlyHeatmap({ title, monthly, cancha, feederCount, baseColor, active
                       boxShadow: isActive ? 'inset 0 0 0 1.5px #182a44' : 'none',
                     }}
                   >
-                    {v.toFixed(0)}
+                    {v.toFixed(0)}%
                   </td>
                 );
               })}
@@ -345,7 +345,7 @@ function ShiftRateTable({ vesselKey, vesselName }) {
         <span>≈ <strong style={{ color: '#1a73e8' }}>{cycleSeconds.toFixed(0)}</strong> s/baldada (rendimiento implícito del cargador)</span>
       </div>
       <div className="matrix-scroll scada-scroll" style={{ overflowX: 'auto' }}>
-        <table className="font-mono-scada" style={{ borderCollapse: 'collapse', width: '100%', fontSize: 9.5 }}>
+        <table className="font-mono-scada" style={{ borderCollapse: 'collapse', width: '100%', fontSize: 10.3 }}>
           <thead>
             <tr style={{ color: '#54637a' }}>
               <th style={{ textAlign: 'left', padding: '3px 6px', borderBottom: '1px solid #e2e7ef' }}>Fecha</th>
@@ -488,7 +488,7 @@ export default function EmbarquePanel() {
           <div style={{ fontSize: 11, color: '#54637a', padding: '18px 0', textAlign: 'center' }}>Sin embarques registrados en {monthLabelOf(month)}.</div>
         ) : (
         <div className="matrix-scroll scada-scroll" style={{ overflowX: 'auto' }}>
-          <table className="font-mono-scada" style={{ borderCollapse: 'collapse', width: '100%', fontSize: 10.5 }}>
+          <table className="font-mono-scada" style={{ borderCollapse: 'collapse', width: '100%', fontSize: 11.2 }}>
             <thead>
               <tr style={{ color: '#54637a', textAlign: 'right' }}>
                 <th style={{ textAlign: 'left', padding: '4px 8px', borderBottom: '1px solid #e2e7ef' }}>Nave</th>
@@ -497,7 +497,7 @@ export default function EmbarquePanel() {
                 {[1, 2, 3, 4, 5, 6].map((f) => <th key={f} style={{ padding: '4px 6px', borderBottom: '1px solid #e2e7ef' }}>CNN-F{f}</th>)}
                 <th style={{ padding: '4px 8px', borderBottom: '1px solid #e2e7ef' }}>% PM</th>
                 <th style={{ padding: '4px 8px', borderBottom: '1px solid #e2e7ef' }}>% CNN</th>
-                <th style={{ padding: '4px 8px', borderBottom: '1px solid #e2e7ef', color: '#1a73e8' }}>Total</th>
+                <th style={{ padding: '4px 8px', borderBottom: '1px solid #e2e7ef', color: '#1a73e8' }}>Total (t)</th>
               </tr>
             </thead>
             <tbody>
@@ -513,7 +513,7 @@ export default function EmbarquePanel() {
                   {[1, 2, 3, 4, 5, 6].map((f) => <td key={f} style={{ padding: '3px 6px', borderBottom: '1px solid #f0f2f6' }}>{fmt(Math.round(v.cnn[f] || 0))}</td>)}
                   <td style={{ padding: '3px 8px', borderBottom: '1px solid #f0f2f6', color: CANCHA_COLOR.pm, fontWeight: 600 }}>{vTotal ? (v.pmTotal / vTotal * 100).toFixed(1) : '0.0'}%</td>
                   <td style={{ padding: '3px 8px', borderBottom: '1px solid #f0f2f6', color: CANCHA_COLOR.cnn, fontWeight: 600 }}>{vTotal ? (v.cnnTotal / vTotal * 100).toFixed(1) : '0.0'}%</td>
-                  <td style={{ padding: '3px 8px', borderBottom: '1px solid #f0f2f6', fontWeight: 700, color: '#1a73e8' }}>{fmt(Math.round(vTotal))}</td>
+                  <td style={{ padding: '3px 8px', borderBottom: '1px solid #f0f2f6', fontWeight: 700, color: '#1a73e8' }}>{fmt(Math.round(vTotal))} t</td>
                 </tr>
                 );
               })}
