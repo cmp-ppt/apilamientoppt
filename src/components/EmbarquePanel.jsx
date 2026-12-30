@@ -229,7 +229,7 @@ function Hero({ grandTotal, generatedFrom, vessels }) {
         }}
       />
       <div className="scada-label" style={{ color: '#8ea4c7', marginBottom: 14, position: 'relative' }}>
-        ORIGEN DEL EMBARQUE — AÑO 2026
+        ORIGEN DEL EMBARQUE — PELLET FEED — AÑO 2026
       </div>
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 34, flexWrap: 'wrap', position: 'relative' }}>
         <div style={{ flex: 'none' }}>
